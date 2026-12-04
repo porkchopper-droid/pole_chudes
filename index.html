@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Mystery Assembly Game</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --tile-hidden: #334155;
+    --tile-border: #64748b;
+    --tile-revealed: #f8fafc;
+    --text-light: #f8fafc;
+    --text-dark: #0f172a;
+    --accent: #f59e0b;
+    --accent-hover: #d97706;
+    --green: #10b981;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body {
+    background: var(--bg);
+    color: var(--text-light);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 28px;
+    background: #020617;
+    border-bottom: 2px solid #1e293b;
+  }
+  .brand {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--accent);
+  }
+  .keywords {
+    display: flex;
+    gap: 12px;
+    font-weight: 800;
+    font-size: 1.1rem;
+    letter-spacing: 2px;
+  }
+  .kw-pill {
+    background: #1e293b;
+    border: 2px solid var(--accent);
+    padding: 6px 14px;
+    border-radius: 999px;
+    color: #fde68a;
+  }
+  .controls-top {
+    display: flex;
+    gap: 10px;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    font-weight: 700;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  button:active { transform: scale(0.96); }
+  .btn-nav {
+    background: #334155;
+    color: white;
+    padding: 10px 16px;
+    font-size: 1rem;
+  }
+  .btn-nav:hover { background: #475569; }
+  .btn-reveal-all {
+    background: var(--green);
+    color: #022c22;
+    padding: 10px 18px;
+    font-size: 1rem;
+  }
+  .btn-reveal-all:hover { background: #059669; color: white; }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 24px;
+    padding: 24px 28px;
+    align-items: center;
+  }
+
+  /* Wheel Column */
+  .wheel-card {
+    background: var(--panel);
+    border-radius: 20px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    border: 2px solid #334155;
+  }
+  .wheel-wrap {
+    position: relative;
+    width: 290px;
+    height: 290px;
+    margin: 8px 0 16px;
+  }
+  .pointer {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 28px solid #ef4444;
+    z-index: 10;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.6));
+  }
+  canvas#wheelCanvas {
+    width: 290px;
+    height: 290px;
+    border-radius: 50%;
+    border: 6px solid #f8fafc;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+  .btn-spin {
+    width: 100%;
+    padding: 14px;
+    font-size: 1.3rem;
+    background: var(--accent);
+    color: #0f172a;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .btn-spin:hover { background: var(--accent-hover); }
+  .spin-result {
+    margin-top: 14px;
+    min-height: 44px;
+    width: 100%;
+    background: #0f172a;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #fde047;
+    padding: 8px 12px;
+    border: 1px solid #334155;
+  }
+
+  /* Board Column */
+  .board-card {
+    background: var(--panel);
+    border-radius: 20px;
+    padding: 32px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    border: 2px solid #334155;
+  }
+  .round-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .round-badge {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #93c5fd;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .color-swatch-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #0f172a;
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 2px solid #475569;
+  }
+  .swatch-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid white;
+  }
+  .swatch-label {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+
+  .clue-box {
+    background: #0f172a;
+    border-left: 6px solid var(--accent);
+    padding: 20px 24px;
+    border-radius: 12px;
+    font-size: 1.65rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #f1f5f9;
+    margin: 12px 0;
+  }
+
+  .tiles-area {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    margin: 28px 0;
+  }
+  .letter-tile {
+    width: 82px;
+    height: 104px;
+    background: var(--tile-hidden);
+    border: 4px solid var(--tile-border);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.4rem;
+    font-weight: 900;
+    color: transparent;
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    transition: all 0.2s ease;
+    box-shadow: 0 6px 0 #1e293b;
+  }
+  .letter-tile:hover {
+    border-color: var(--accent);
+    transform: translateY(-3px);
+  }
+  .letter-tile .slot-num {
+    position: absolute;
+    top: 6px;
+    left: 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+  .letter-tile .underscore {
+    position: absolute;
+    bottom: 14px;
+    width: 46px;
+    height: 6px;
+    background: #94a3b8;
+    border-radius: 3px;
+  }
+  .letter-tile.revealed {
+    background: var(--tile-revealed);
+    border-color: var(--accent);
+    color: var(--text-dark);
+    box-shadow: 0 6px 0 #cbd5e1;
+  }
+  .letter-tile.revealed .underscore {
+    display: none;
+  }
+  .letter-tile.revealed .slot-num {
+    color: #64748b;
+  }
+
+  .hint-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #94a3b8;
+    font-size: 1rem;
+    border-top: 1px solid #334155;
+    padding-top: 14px;
+  }
+
+  /* Editor Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.85);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 16px;
+    max-width: 720px;
+    width: 100%;
+    padding: 24px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal h2 { margin-bottom: 8px; color: var(--accent); }
+  .modal p { color: #cbd5e1; margin-bottom: 14px; font-size: 0.95rem; }
+  textarea#roundsInput {
+    width: 100%;
+    height: 220px;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 10px;
+    padding: 12px;
+    font-family: monospace;
+    font-size: 0.95rem;
+    margin-bottom: 14px;
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .letter-tile { width: 60px; height: 78px; font-size: 2.4rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">HIDDEN COLORS</div>
+  <!-- <div class="keywords">
+    <span class="kw-pill">LOOK</span>
+    <span class="kw-pill">STAND</span>
+    <span class="kw-pill">SHOUT</span>
+  </div> -->
+  <div class="controls-top">
+    <button class="btn-nav" onclick="prevRound()">◀ Prev</button>
+    <button class="btn-nav" onclick="nextRound()">Next ▶</button>
+    <button class="btn-reveal-all" onclick="revealAll()">Reveal Word</button>
+    <button class="btn-nav" onclick="openEditor()" title="Edit Words">⚙ Edit</button>
+  </div>
+</header>
+
+<main>
+  <!-- Left: Spinning Wheel -->
+  <section class="wheel-card">
+    <div style="font-weight:800; letter-spacing:1px; color:#cbd5e1; margin-bottom:4px;">ACTION & POINTS WHEEL</div>
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <canvas id="wheelCanvas" width="290" height="290"></canvas>
+    </div>
+    <button class="btn-spin" onclick="spinWheel()">SPIN WHEEL</button>
+    <div class="spin-result" id="spinResult">Ready to spin!</div>
+  </section>
+
+  <!-- Right: Word Board -->
+  <section class="board-card">
+    <div>
+      <div class="round-header">
+        <div class="round-badge" id="roundLabel">Round 1 of 4 Warm-Up</div>
+        <div class="color-swatch-box" id="swatchBox">
+          <div class="swatch-dot" id="swatchDot"></div>
+          <div class="swatch-label" id="swatchText">YELLOW</div>
+        </div>
+      </div>
+      <div class="clue-box" id="clueText">Loading clue...</div>
+    </div>
+
+    <div class="tiles-area" id="tilesContainer"></div>
+
+    <div class="hint-bar">
+      <span>Click any blank tile to reveal that exact letter (or click again to hide).</span>
+      <span id="progressText">0 / 6 letters revealed</span>
+    </div>
+  </section>
+</main>
+
+<!-- Quick Word Editor Modal -->
+<div class="modal-backdrop" id="editorModal">
+  <div class="modal">
+    <h2>Edit Assembly Rounds</h2>
+    <p>One round per line using format: <strong>LEVEL | COLOR_NAME | HEX_COLOR | WORD | CLUE</strong></p>
+    <textarea id="roundsInput"></textarea>
+    <div class="modal-actions">
+      <button class="btn-nav" onclick="closeEditor()">Cancel</button>
+      <button class="btn-reveal-all" onclick="saveEditor()">Save & Apply</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_ROUNDS = [
+  {
+    level: "Round 1 of 10",
+    colorName: "ORANGE & BLACK",
+    colorHex: "#f97316",
+    word: "TIGER",
+    clue: "A big wild cat with orange fur and black stripes."
+  },
+  {
+    level: "Round 2 of 10",
+    colorName: "YELLOW",
+    colorHex: "#facc15",
+    word: "BANANA",
+    clue: "A long yellow fruit that monkeys love to eat!"
+  },
+  {
+    level: "Round 3 of 10",
+    colorName: "ALL COLORS",
+    colorHex: "#a855f7",
+    word: "CHAMELEON",
+    clue: "A lizard that changes its skin color to match its surroundings!"
+  },
+  {
+    level: "Round 4 of 10",
+    colorName: "GREEN & RED",
+    colorHex: "#22c55e",
+    word: "WATERMELON",
+    clue: "Green on the outside, red on the inside, and full of black seeds."
+  },
+  {
+    level: "Round 5 of 10",
+    colorName: "GREEN",
+    colorHex: "#16a34a",
+    word: "FROG",
+    clue: "A small green animal that jumps high and says 'ribbit!'"
+  },
+  {
+    level: "Round 6 of 10",
+    colorName: "PINK",
+    colorHex: "#ec4899",
+    word: "FLAMINGO",
+    clue: "A tall pink bird that loves standing on one long leg."
+  },
+  {
+    level: "Round 7 of 10",
+    colorName: "7 COLORS",
+    colorHex: "#38bdf8",
+    word: "RAINBOW",
+    clue: "Seven bright colors across the sky after the rain stops."
+  },
+  {
+    level: "Round 8 of 10",
+    colorName: "WHITE & BLACK",
+    colorHex: "#e2e8f0",
+    word: "PANDA",
+    clue: "A fluffy black-and-white bear that eats bamboo all day."
+  },
+  {
+    level: "Round 9 of 10",
+    colorName: "PURPLE",
+    colorHex: "#7e22ce",
+    word: "EGGPLANT",
+    clue: "A shiny dark purple vegetable used in curries and stir-fries."
+  },
+  {
+    level: "Round 10 of 10",
+    colorName: "RED",
+    colorHex: "#ef4444",
+    word: "STRAWBERRY",
+    clue: "A sweet red fruit with tiny seeds on the outside."
+  }
+];
+
+let rounds = JSON.parse(localStorage.getItem("pole_chudes_rounds")) || DEFAULT_ROUNDS;
+let currentIndex = 0;
+let revealedState = [];
+
+// Wheel setup
+const segments = [
+  { label: "50 PTS", color: "#3b82f6", text: "50 Points + Guess!" },
+  { label: "JUMP x3!", color: "#ef4444", text: "EVERYBODY JUMP 3 TIMES!" },
+  { label: "20 PTS", color: "#10b981", text: "20 Points + Guess!" },
+  { label: "FREE LETTER", color: "#f59e0b", text: "Host opens 1 letter!" },
+  { label: "30 PTS", color: "#8b5cf6", text: "30 Points + Guess!" },
+  { label: "HANDS UP!", color: "#ec4899", text: "HANDS UP & STRETCH HIGH!" },
+  { label: "50 PTS", color: "#14b8a6", text: "50 Points + Guess!" },
+  { label: "BONUS!", color: "#f97316", text: "DOUBLE POINTS + GUESS!" }
+];
+
+let currentAngle = 0;
+let isSpinning = false;
+const canvas = document.getElementById("wheelCanvas");
+const ctx = canvas.getContext("2d");
+
+function drawWheel() {
+  const num = segments.length;
+  const arc = (2 * Math.PI) / num;
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const radius = cx - 4;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let i = 0; i < num; i++) {
+    const angle = currentAngle + i * arc;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, angle, angle + arc);
+    ctx.closePath();
+    ctx.fillStyle = segments[i].color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle + arc / 2);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText(segments[i].label, radius - 14, 5);
+    ctx.restore();
+  }
+
+  // Center cap
+  ctx.beginPath();
+  ctx.arc(cx, cy, 22, 0, 2 * Math.PI);
+  ctx.fillStyle = "#0f172a";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#f8fafc";
+  ctx.stroke();
+}
+
+function spinWheel() {
+  if (isSpinning) return;
+  isSpinning = true;
+  const resultBox = document.getElementById("spinResult");
+  resultBox.textContent = "Spinning...";
+
+  const extraSpins = 5 + Math.random() * 4;
+  const targetRotation = extraSpins * 2 * Math.PI + Math.random() * 2 * Math.PI;
+  const duration = 2600;
+  const startAngle = currentAngle;
+  const startTime = performance.now();
+
+  function animate(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const easeOut = 1 - Math.pow(1 - progress, 3);
+    currentAngle = startAngle + targetRotation * easeOut;
+    drawWheel();
+
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      isSpinning = false;
+      currentAngle %= (2 * Math.PI);
+      // Pointer is at top (-PI/2)
+      const num = segments.length;
+      const arc = (2 * Math.PI) / num;
+      const normalized = (1.5 * Math.PI - currentAngle + 2 * Math.PI) % (2 * Math.PI);
+      const index = Math.floor(normalized / arc) % num;
+      resultBox.textContent = segments[index].text;
+    }
+  }
+  requestAnimationFrame(animate);
+}
+
+function loadRound(idx) {
+  currentIndex = (idx + rounds.length) % rounds.length;
+  const r = rounds[currentIndex];
+  const cleanWord = r.word.toUpperCase().trim();
+  revealedState = Array(cleanWord.length).fill(false);
+
+  document.getElementById("roundLabel").textContent = r.level;
+  document.getElementById("swatchDot").style.background = r.colorHex;
+  document.getElementById("swatchText").textContent = r.colorName;
+  document.getElementById("clueText").textContent = r.clue;
+
+  renderTiles();
+}
+
+function renderTiles() {
+  const r = rounds[currentIndex];
+  const cleanWord = r.word.toUpperCase().trim();
+  const container = document.getElementById("tilesContainer");
+  container.innerHTML = "";
+
+  cleanWord.split("").forEach((char, i) => {
+    const tile = document.createElement("div");
+    tile.className = "letter-tile" + (revealedState[i] ? " revealed" : "");
+    tile.onclick = () => toggleTile(i);
+
+    const num = document.createElement("span");
+    num.className = "slot-num";
+    num.textContent = i + 1;
+
+    const letter = document.createElement("span");
+    letter.textContent = char === " " ? "" : char;
+    if (char === " ") {
+      tile.style.visibility = "hidden";
+      tile.style.width = "32px";
+    }
+
+    const bar = document.createElement("span");
+    bar.className = "underscore";
+
+    tile.appendChild(num);
+    tile.appendChild(letter);
+    tile.appendChild(bar);
+    container.appendChild(tile);
+  });
+
+  const count = revealedState.filter(Boolean).length;
+  document.getElementById("progressText").textContent = `${count} / ${cleanWord.length} letters revealed`;
+}
+
+function toggleTile(i) {
+  revealedState[i] = !revealedState[i];
+  renderTiles();
+}
+
+function revealAll() {
+  revealedState = revealedState.map(() => true);
+  renderTiles();
+}
+
+function nextRound() { loadRound(currentIndex + 1); }
+function prevRound() { loadRound(currentIndex - 1); }
+
+function openEditor() {
+  const lines = rounds.map(r => `${r.level} | ${r.colorName} | ${r.colorHex} | ${r.word} | ${r.clue}`);
+  document.getElementById("roundsInput").value = lines.join("\n");
+  document.getElementById("editorModal").classList.add("open");
+}
+
+function closeEditor() {
+  document.getElementById("editorModal").classList.remove("open");
+}
+
+function saveEditor() {
+  const raw = document.getElementById("roundsInput").value.trim();
+  const parsed = raw.split("\n").map(line => {
+    const parts = line.split("|").map(s => s.trim());
+    if (parts.length >= 5) {
+      return { level: parts[0], colorName: parts[1], colorHex: parts[2], word: parts[3], clue: parts[4] };
+    }
+    return null;
+  }).filter(Boolean);
+
+  if (parsed.length > 0) {
+    rounds = parsed;
+    localStorage.setItem("pole_chudes_rounds", JSON.stringify(rounds));
+    loadRound(0);
+  }
+  closeEditor();
+}
+
+drawWheel();
+loadRound(0);
+</script>
+</body>
+</html>
